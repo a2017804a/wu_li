@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>五哩月薪分配計算機</title>
+<meta name="claude:search" content="月薪分配與存錢計算機。填入月薪、勞健保、固定支出與副業收入，自動算出正業、副業每月可存多少與一年可存金額。米色底、金框、紅色標題。">
+<style>
+:root{--bg:#f7f1e3;--card:#fffdf7;--ink:#2e2a24;--mute:#776e60;--gold:#b8933f;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 14px 40px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:26px;text-align:center;margin:0}
+.sub{text-align:center;color:var(--mute);margin:4px 0 10px;font-size:14px}
+hr{border:0;border-top:2px solid var(--gold);width:80px;margin:0 auto 16px}
+section{background:var(--card);border:1.5px solid var(--gold);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:17px;color:var(--red);margin:0 0 8px}
+h2::before{content:"● ";font-size:12px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row label{flex:1}
+input{font:inherit;color:var(--ink);background:#fff;border:1px solid #d8cbaa;border-radius:8px;padding:8px 10px;min-width:0}
+input.n{width:120px;text-align:right}
+input.name{flex:1}
+input:focus,button:focus-visible{outline:2px solid var(--gold)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--gold);background:transparent;color:var(--ink);padding:8px 12px}
+.del{border:0;color:var(--mute);padding:6px}
+.sum{display:flex;justify-content:space-between;border-top:1px dashed var(--gold);padding-top:8px;margin-top:8px}
+.sum b{font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:var(--mute);margin:0 0 8px}
+</style>
+<h1>月薪分配計算機</h1>
+<p class="sub">用五哩的方法，算出你一年能存多少</p>
+<hr>
+<p class="hint" style="text-align:center">目前是範例數字，直接改成你自己的就好<br><button id="clear" type="button" style="margin-top:6px">清空，填我的</button></p>
+
+<section>
+<h2>正業收入</h2>
+<div class="row"><label for="salary">月薪</label><input class="n" id="salary" inputmode="numeric"></div>
+<div class="row"><label for="ins">勞健保等扣款</label><input class="n" id="ins" inputmode="numeric"></div>
+<div class="sum"><span>每月實領</span><b id="net"></b></div>
+</section>
+
+<section>
+<h2>每月固定支出</h2>
+<div class="row"><label for="bf">早餐（一天）</label><input class="n" id="bf" inputmode="numeric"></div>
+<div class="row"><label for="meal">午餐＋晚餐（一天）</label><input class="n" id="meal" inputmode="numeric"></div>
+<p class="hint" id="food"></p>
+<div id="exp"></div>
+<button type="button" id="addExp">＋ 新增支出</button>
+<div class="sum"><span>固定支出合計</span><b id="expSum"></b></div>
+</section>
+
+<section>
+<h2>副業收入（每月平均）</h2>
+<p class="hint">收入不固定的話，建議抓保守一點。沒有副業就留空。</p>
+<div id="side"></div>
+<button type="button" id="addSide">＋ 新增副業</button>
+<div class="sum"><span>副業合計</span><b id="sideSum"></b></div>
+</section>
+
+<style>
+#result{border-width:3px;text-align:center}
+.total{font-size:40px;font-weight:700;color:var(--red);line-height:1.25;font-variant-numeric:tabular-nums}
+#result .sum{text-align:left}
+#warn{color:var(--red);font-size:14px;margin:8px 0 0}
+.foot{text-align:center;font-size:13px;color:var(--mute)}
+</style>
+<section id="result" aria-live="polite">
+<h2>你的存錢結果</h2>
+<div>一年可以存</div>
+<div class="total" id="year"></div>
+<div class="sum"><span>正業每月可存</span><b id="main"></b></div>
+<div class="sum"><span>副業每月可存</span><b id="sideOut"></b></div>
+<div class="sum"><span>每月總共可存</span><b id="month"></b></div>
+<p id="warn"></p>
+<button type="button" id="copy" style="margin-top:12px">複製我的結果</button>
+</section>
+<p class="foot">副業以全部存下來計算，如有成本請先扣掉。<br>此為估算，未計入年終、臨時支出與投資損益。<br><b>@wu.li.26</b></p>
+</main>
+<script>
+const EX={salary:"40000",ins:"3000",bf:"60",meal:"200",
+exp:[["孝親費","3000"],["油錢","4000"],["生活零用錢","5000"],["信貸投資","8800"]],
+side:[["烘焙訂單","6500"],["假日擺市集","10000"]]};
+const KEY="wuli-salary-v1",$=id=>document.getElementById(id);
+const num=v=>Math.max(0,Number(String(v).replace(/[０-９]/g,c=>c.charCodeAt(0)-65296).replace(/[^\d.]/g,""))||0);
+const fmt=n=>(n<0?"-$":"$")+Math.abs(Math.round(n)).toLocaleString("en-US");
+let S;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function rows(k){
+  const box=$(k);box.textContent="";
+  S[k].forEach((r,i)=>{
+    const d=document.createElement("div");d.className="row";
+    [["name",0,"項目名稱"],["n",1,"金額"]].forEach(([c,j,ph])=>{
+      const e=document.createElement("input");e.className=c;e.value=r[j];e.placeholder=ph;e.setAttribute("aria-label",ph);
+      if(j)e.inputMode="numeric";
+      e.oninput=()=>{r[j]=e.value;calc()};d.append(e)});
+    const x=document.createElement("button");x.type="button";x.className="del";x.textContent="✕";x.setAttribute("aria-label","刪除");
+    x.onclick=()=>{S[k].splice(i,1);rows(k);calc()};d.append(x);box.append(d)});
+}
+let R;
+function calc(){
+  const total=a=>a.reduce((s,r)=>s+num(r[1]),0);
+  const net=num(S.salary)-num(S.ins),food=(num(S.bf)+num(S.meal))*30;
+  const exp=food+total(S.exp),side=total(S.side),main=net-exp,month=main+side;
+  $("net").textContent=fmt(net);
+  $("food").textContent="餐費一個月（30天）："+fmt(food);
+  $("expSum").textContent=fmt(exp);$("sideSum").textContent=fmt(side);
+  $("main").textContent=fmt(main);$("sideOut").textContent=fmt(side);
+  $("month").textContent=fmt(month);$("year").textContent=fmt(month*12);
+  $("warn").textContent=month<0?"目前每月支出大於收入，先檢查哪一項可以調整。":main<0?"正業不夠支付固定支出，目前靠副業補。":"";
+  R={main,side,month};save();
+}
+function load(d){
+  S=d;["salary","ins","bf","meal"].forEach(k=>{$(k).value=S[k];$(k).oninput=()=>{S[k]=$(k).value;calc()}});
+  rows("exp");rows("side");calc();
+}
+$("addExp").onclick=()=>{S.exp.push(["",""]);rows("exp");calc()};
+$("addSide").onclick=()=>{S.side.push(["",""]);rows("side");calc()};
+$("clear").onclick=()=>load({salary:"",ins:"",bf:"",meal:"",exp:S.exp.map(r=>[r[0],""]),side:S.side.map(r=>[r[0],""])});
+$("copy").onclick=async()=>{
+  const t=`我的存錢試算\n正業每月可存 ${fmt(R.main)}\n副業每月可存 ${fmt(R.side)}\n每月共 ${fmt(R.month)}\n一年可存 ${fmt(R.month*12)}\n@wu.li.26`;
+  try{await navigator.clipboard.writeText(t);$("copy").textContent="已複製"}catch(e){$("copy").textContent="無法複製，請直接截圖"}
+  setTimeout(()=>$("copy").textContent="複製我的結果",2000);
+};
+function start(d){
+  let v=d&&d.exp?d:null;
+  if(!v)try{v=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  load(v&&v.exp&&v.side?v:JSON.parse(JSON.stringify(EX)));
+}
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
